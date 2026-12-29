@@ -1,0 +1,23 @@
+# Allowlist: the context is the repository root, which also holds local secrets.
+**
+!gradlew
+!settings.gradle.kts
+!build.gradle.kts
+!gradle.properties
+!gradle/**
+!common/**
+!gateway/**
+!auth-service/**
+**/build
+**/.gradle
+**/.idea
+**/.local
+**/.env
+**/.env.*
+**/*.env
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.jks
+**/http-client.private.env.json

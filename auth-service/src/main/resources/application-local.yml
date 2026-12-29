@@ -1,0 +1,17 @@
+spring:
+  config:
+    import: "optional:file:../.env[.properties]"
+
+# Map Compose settings to the placeholders used by the application profiles.
+DB_PORT: ${POSTGRES_PORT:15432}
+DB_PASSWORD: ${AUTH_DB_PASSWORD}
+REDIS_PASSWORD: ${REDIS_AUTH_PASSWORD:}
+RABBITMQ_PORT: ${RABBITMQ_AMQP_PORT:5672}
+SMTP_PORT: ${MAILPIT_SMTP_PORT:1025}
+
+jwt:
+  private-key: ${JWT_PRIVATE_KEY:file:../.local/jwt.key}
+
+logging:
+  level:
+    com.ducami: DEBUG

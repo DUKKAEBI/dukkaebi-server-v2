@@ -1,0 +1,43 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 5s --health-retries 15
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: auth_test
+          POSTGRES_PASSWORD: test-only
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 15
+    env:
+      # Throwaway containers only; AuthFlowTest is skipped without these.
+      AUTH_TEST_DB_URL: jdbc:postgresql://localhost:5432/auth_test
+      AUTH_TEST_DB_USER: postgres
+      AUTH_TEST_DB_PASSWORD: test-only
+      AUTH_TEST_REDIS_PORT: 6379
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Style, compile and test
+        run: ./gradlew spotlessCheck build

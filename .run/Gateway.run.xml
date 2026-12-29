@@ -1,0 +1,13 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Gateway" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="com.ducami.gateway.GatewayApplication" />
+    <module name="dukkaebi-server-v2.gateway.main" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/gateway" />
+    <envs>
+      <env name="SPRING_PROFILES_ACTIVE" value="local" />
+    </envs>
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

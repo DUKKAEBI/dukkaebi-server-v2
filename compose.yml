@@ -1,0 +1,85 @@
+name: dukkaebi-server-v2
+
+# Local middleware only. Run ./setup.sh once, then docker compose up -d.
+services:
+  postgres:
+    image: postgres:17.12-bookworm
+    restart: unless-stopped
+    ports: ["127.0.0.1:${POSTGRES_PORT:-15432}:5432"]
+    environment:
+      TZ: UTC
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run ./setup.sh}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?run ./setup.sh}
+    volumes: ["postgres_data:/var/lib/postgresql/data"]
+    configs:
+      - source: init_sql
+        target: /docker-entrypoint-initdb.d/auth.sql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 5s
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    user: redis
+    ports: ["127.0.0.1:${REDIS_PORT:-16379}:6379"]
+    environment:
+      REDIS_AUTH_PASSWORD: ${REDIS_AUTH_PASSWORD:?run ./setup.sh}
+      REDIS_READER_PASSWORD: ${REDIS_READER_PASSWORD:?run ./setup.sh}
+    volumes: ["redis_data:/data"]
+    # Redis 7.4 rechecks the default user's ACL when replaying MULTI/EXEC from the AOF.
+    # It stays disabled for login and allows only the writes of the two Auth scripts.
+    command:
+      - sh
+      - -ec
+      - |
+        umask 077
+        sha() { printf %s "$$1" | sha256sum | cut -d' ' -f1; }
+        cat > /tmp/users.acl <<EOF
+        user default off resetpass ~auth:* +select +set +hset +hpexpireat +hdel +del
+        user auth on #$$(sha "$$REDIS_AUTH_PASSWORD") ~auth:* +ping +info +hello +client|setinfo +client|setname +get +set +hget +hset +hdel +hexpire +hkeys +del +evalsha +eval
+        user reader on #$$(sha "$$REDIS_READER_PASSWORD") ~auth:sessions:* +ping +info +hello +client|setinfo +client|setname +hget
+        EOF
+        exec redis-server --aclfile /tmp/users.acl --appendonly yes --appendfsync always --maxmemory-policy noeviction
+    healthcheck:
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_READER_PASSWORD" redis-cli --user reader ping | grep -q PONG']
+      interval: 5s
+
+  rabbitmq:
+    image: rabbitmq:4.4.1-management
+    hostname: dukkaebi-rabbitmq # part of the data directory name; keep it
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${RABBITMQ_AMQP_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?run ./setup.sh}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?run ./setup.sh}
+    volumes: ["rabbitmq_data:/var/lib/rabbitmq"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      start_period: 30s
+
+  mailpit:
+    image: axllent/mailpit:v1.27.8
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_HTTP_PORT:-8025}:8025"
+
+configs:
+  # Runs only when the PostgreSQL volume is empty.
+  init_sql:
+    content: |
+      \getenv password AUTH_DB_PASSWORD
+      CREATE ROLE auth_svc LOGIN PASSWORD :'password';
+      CREATE DATABASE auth_db OWNER auth_svc;
+      REVOKE CONNECT ON DATABASE auth_db, postgres, template1 FROM PUBLIC;
+
+volumes:
+  postgres_data:
+  rabbitmq_data:
+  redis_data:

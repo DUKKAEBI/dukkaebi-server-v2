@@ -1,0 +1,13 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Auth Service" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="com.ducami.auth.AuthApplication" />
+    <module name="dukkaebi-server-v2.auth-service.main" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/auth-service" />
+    <envs>
+      <env name="SPRING_PROFILES_ACTIVE" value="local,rabbitmq" />
+    </envs>
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

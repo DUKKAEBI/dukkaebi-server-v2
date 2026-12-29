@@ -1,0 +1,28 @@
+.gradle/
+build/
+/out/
+/bin/
+.idea/
+*.iml
+.vscode/
+.DS_Store
+__pycache__/
+*.log
+.local/
+
+# secrets: never commit real env files or keys
+.env
+.env.*
+*.env
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+http-client.private.env.json
+
+# always tracked
+!gradle/wrapper/gradle-wrapper.jar
+!.run/
+!.run/*.run.xml
