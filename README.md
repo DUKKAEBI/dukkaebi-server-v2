@@ -47,13 +47,3 @@ docker build -f gateway/Dockerfile .
 
 `AuthFlowTest`는 `AUTH_TEST_DB_*`, `AUTH_TEST_REDIS_PORT`가 없으면 건너뜁니다. 데이터를 쓰므로 개발 스택을 지정하지 마세요. [CI](.github/workflows/ci.yml)는 전용 PostgreSQL 17, Redis 7.4를 사용합니다.
 
-## 협업 (2인)
-
-- `feat/…`, `fix/…`, `chore/…` 브랜치, Conventional Commits.
-- 다른 한 명이 리뷰하고 CI 통과 후 Squash merge합니다.
-- `common`이나 계약을 바꾸면 사용하는 서비스까지 같은 PR에서 고칩니다.
-- 의존성 업데이트는 [Renovate](renovate.json)가 PR로 만듭니다. 자동 병합하지 않습니다.
-
-## 비밀값
-
-`.env*`, `*.key`, `.local/`은 커밋하지 않습니다. 비밀번호를 `.run`, 문서, 로그에 넣지 마세요.
