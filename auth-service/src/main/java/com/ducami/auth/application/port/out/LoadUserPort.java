@@ -13,6 +13,4 @@ public interface LoadUserPort {
     Optional<User> findById(long id);
 
     Optional<User> findByIdForUpdate(long id);
-
-    boolean existsByNickname(String nickname);
 }

@@ -35,7 +35,6 @@ public class SignUpService implements SignUpUseCase {
         var user =
                 User.register(
                         command.loginId(),
-                        command.nickname(),
                         email,
                         passwordEncoder.encode(command.password()),
                         clock.instant());

@@ -8,7 +8,6 @@ import java.util.Locale;
 public record User(
     Long id,
     String loginId,
-    String nickname,
     String email,
     String password,
     Instant createdAt,
@@ -17,16 +16,14 @@ public record User(
 
     public User {
         requireNonNull(loginId);
-        requireNonNull(nickname);
         requireNonNull(email);
         requireNonNull(password);
         requireNonNull(createdAt);
         requireNonNull(updatedAt);
     }
 
-    public static User register(
-            String loginId, String nickname, String email, String password, Instant now) {
-        return new User(null, loginId, nickname, normalizeEmail(email), password, now, now);
+    public static User register(String loginId, String email, String password, Instant now) {
+        return new User(null, loginId, normalizeEmail(email), password, now, now);
     }
 
     public static String normalizeEmail(String email) {

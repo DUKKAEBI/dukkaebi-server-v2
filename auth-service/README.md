@@ -33,7 +33,7 @@ Java 21, PostgreSQL의 서비스 전용 DB와 계정, Redis 7.4 이상 단일 �
 
 ## 내부 유저 조회 gRPC
 
-`dukkaebi.user.v1.UserService/GetUser`는 숫자 `user_id`를 받아 ID와 닉네임을 반환합니다. gRPC 메타데이터의 `authorization`에 Bearer access token을 보내면 기존 JWT 검증기가 세션을 확인합니다. 요청 ID는 인증된 본인의 ID와 일치해야 합니다. 로컬 gRPC 서버는 `127.0.0.1:9090`에서 수신하며 포트는 `AUTH_GRPC_PORT`로 바꿀 수 있습니다.
+`dukkaebi.user.v1.UserService/GetUser`는 숫자 `user_id`를 받아 `user_id`와 `login_id`를 반환합니다. gRPC 메타데이터의 `authorization`에 Bearer access token을 보내면 기존 JWT 검증기가 세션을 확인합니다. 요청 ID는 인증된 본인의 ID와 일치해야 합니다. 로컬 gRPC 서버는 `127.0.0.1:9090`에서 수신하며 포트는 `AUTH_GRPC_PORT`로 바꿀 수 있습니다.
 
 Auth는 `:common:dukkaebi-contracts` 모듈에서 생성된 메시지와 스텁을 가져옵니다. 계약 원본과 코드 생성 설정은 `common/dukkaebi-contracts`에서 관리합니다.
 
@@ -41,9 +41,7 @@ Auth는 `:common:dukkaebi-contracts` 모듈에서 생성된 메시지와 스텁�
 
 ## 유저 변경 이벤트 발행
 
-IntelliJ의 `Auth Service` 실행 구성은 Auth를 `local,rabbitmq` 프로필로 실행합니다. 로그인 후 `PATCH /api/v1/users/me/nickname`으로 닉네임을 변경합니다. 기본 실행 구성에는 이 이벤트의 구독자가 없습니다.
-
-Auth가 트랜잭션 안에서 `UserUpdate` 이벤트를 발행하면 `common-rabbitmq`의 리스너가 DB 커밋 후 `dukkaebi.events`에 라우팅 키 `user.updated`로 유저 ID와 닉네임을 전송합니다. 전송 실패는 Auth 로그에 기록되며, 이미 커밋된 닉네임 변경은 적용된 상태로 남습니다.
+`rabbitmq` 프로필에서 이메일 변경이 커밋되면 `common-rabbitmq`가 `dukkaebi.events`에 `user.updated` 버전 2 이벤트를 보냅니다. `data`에는 숫자 `userId`만 담습니다. 기본 실행 구성에는 구독자가 없습니다. 전송 실패는 Auth 로그에 기록되며 이미 커밋된 변경은 유지됩니다.
 
 ## HTTP 계약
 
@@ -51,23 +49,24 @@ Auth가 트랜잭션 안에서 `UserUpdate` 이벤트를 발행하면 `common-ra
 
 | 메서드와 경로 | 요청 JSON 필드 | 결과 |
 | --- | --- | --- |
-| POST /auth/availability | field, value | field는 LOGIN_ID, NICKNAME, EMAIL 중 하나. data.available |
+| POST /auth/availability | field, value | field는 LOGIN_ID, EMAIL 중 하나. data.available |
 | POST /auth/email-codes | email | 10분 유효한 코드를 메일로 전송. 재전송하면 이전 코드와 증명이 만료됨 |
 | POST /auth/email-codes/verify | email, code | data.verificationToken. 해당 이메일에 한 번 사용할 수 있고 원래 코드 만료 시각까지 유효 |
-| POST /auth/sign-up | loginId, password, nickname, email, verificationToken, privacyConsent, ageConfirmed | 두 동의 값 모두 true. 가입 성공 201. 로그인은 별도 요청 |
+| POST /auth/sign-up | loginId, password, email, verificationToken, privacyConsent, ageConfirmed | 두 동의 값 모두 true. 가입 성공 201. 로그인은 별도 요청 |
 | POST /auth/sign-in | loginId, password | data.accessToken, data.refreshToken |
 | POST /auth/refresh | token | token은 refresh token. 성공 시 두 토큰 모두 교체 |
 | POST /auth/logout | 없음. Bearer 인증 | 현재 기기 세션 폐기 |
 | POST /auth/login-id-recovery | email | 해당 계정이 있으면 이메일로 아이디 전송 |
 | POST /auth/password-reset-requests | loginId, email | 일치하면 30분 유효한 일회용 링크 전송. 재요청하면 이전 링크 만료 |
 | POST /auth/password-resets | token, newPassword | 비밀번호 재설정 및 모든 세션 폐기 |
-| GET /users/me | Bearer 인증 | id, loginId, nickname, email, roles, createdAt, updatedAt. 기존 클라이언트용 role도 포함 |
-| PATCH /users/me/nickname | nickname | 중복 확인 후 변경 |
+| GET /users/me | Bearer 인증 | id, loginId, email, roles, createdAt, updatedAt. 기존 클라이언트용 role도 포함 |
 | PATCH /users/me/email | email, verificationToken | 새 이메일 인증 후 변경 |
 | PATCH /users/me/password | currentPassword, newPassword | 현재 기기를 제외한 세션 폐기 |
 | DELETE /users/me | password | 비밀번호 재확인 후 개인정보와 모든 세션 삭제 |
 
-`/users/me` 아래 요청은 모두 access token이 필요합니다. 가입 시 아이디 4~20자, 비밀번호 8자 이상, 닉네임 2~12자를 검사합니다. 이메일은 소문자로 정규화하고 아이디와 닉네임은 입력값 그대로 중복을 검사합니다. 로그인 실패는 동일한 401을 반환합니다. 가입 시 `user_roles`에 MEMBER를 배정합니다. 운영자가 같은 회원에게 ADMIN을 추가하면 두 역할이 함께 유지됩니다. `(user_id, role)` 조합은 유일합니다. 탈퇴 후 같은 아이디나 이메일로 가입하면 새 회원 ID를 발급합니다.
+`/users/me` 아래 요청은 모두 access token이 필요합니다. 가입 시 아이디 4~20자, 비밀번호 8자 이상을 검사합니다. 아이디는 대소문자를 구분하고 이메일은 소문자로 정규화합니다. 가입 시 `user_roles`에 MEMBER를 배정합니다. 운영자가 같은 회원에게 ADMIN을 추가하면 두 역할이 함께 유지됩니다. `(user_id, role)` 조합은 유일합니다. 탈퇴 후 같은 아이디나 이메일로 가입하면 새 회원 ID를 발급합니다.
+
+기존 DB는 Auth 시작 시 Flyway V6에서 `users.nickname` 열과 그 값을 삭제합니다. 기존 값을 보관하려면 업그레이드 전에 백업합니다. 회원 ID, 로그인 아이디, 이메일, 비밀번호 해시, 역할은 유지됩니다.
 
 ## 토큰과 클라이언트
 

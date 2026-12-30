@@ -15,9 +15,6 @@ public record SignUpRequest(
     @Size(min = 8)
     String password,
     @NotBlank
-    @Size(min = 2, max = 12)
-    String nickname,
-    @NotBlank
     @Email
     @Size(max = 254)
     String email,
@@ -32,12 +29,6 @@ public record SignUpRequest(
 ) {
     public SignUpCommand toCommand() {
         return new SignUpCommand(
-                loginId,
-                password,
-                nickname,
-                email,
-                verificationToken,
-                privacyConsent,
-                ageConfirmed);
+                loginId, password, email, verificationToken, privacyConsent, ageConfirmed);
     }
 }

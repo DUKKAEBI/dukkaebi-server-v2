@@ -1,11 +1,7 @@
 package com.ducami.auth.application.port.in;
 
-public interface AvailabilityQuery {
-    enum Field {
-        LOGIN_ID,
-        NICKNAME,
-        EMAIL
-    }
+import com.ducami.auth.domain.model.LoginField;
 
-    boolean available(Field field, String value);
+public interface AvailabilityQuery {
+    boolean available(LoginField field, String value);
 }

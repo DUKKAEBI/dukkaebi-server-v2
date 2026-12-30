@@ -1,4 +1,4 @@
-package com.ducami.contracts.user.v1;
+package com.ducami.contracts.user.v2;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -11,10 +11,10 @@ import tools.jackson.databind.json.JsonMapper;
 
 class UserUpdateContractTest {
     private static final Instant NOW = Instant.parse("2026-01-01T00:00:00Z");
-    private static final UserUpdate UPDATE = new UserUpdate(4294967296L, "두깨비");
+    private static final UserUpdate UPDATE = new UserUpdate(4294967296L);
 
     @Test
-    void userUpdatedV1KeepsNumericUserIdAndEnvelopeFields() {
+    void userUpdatedV2IncludesOnlyNumericUserIdInData() {
         var mapper = JsonMapper.builder().build();
         var event = EventEnvelope.of(UPDATE, NOW);
         var expected =
@@ -22,9 +22,9 @@ class UserUpdateContractTest {
                 {
                   "eventId": "%s",
                   "eventType": "user.updated",
-                  "version": 1,
+                  "version": 2,
                   "occurredAt": "2026-01-01T00:00:00Z",
-                  "data": { "userId": 4294967296, "nickname": "두깨비" }
+                  "data": { "userId": 4294967296 }
                 }
                 """
                         .formatted(event.eventId());

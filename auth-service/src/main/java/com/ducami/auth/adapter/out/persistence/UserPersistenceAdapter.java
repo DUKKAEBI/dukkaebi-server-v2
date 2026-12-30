@@ -45,24 +45,9 @@ public class UserPersistenceAdapter implements LoadUserPort, SaveUserPort, Passw
     }
 
     @Override
-    public boolean existsByNickname(String nickname) {
-        return userRepository.existsByNickname(nickname);
-    }
-
-    @Override
     public User save(User user) {
         try {
             return userRepository.saveAndFlush(new UserEntity(user)).toDomain();
-        } catch (DataIntegrityViolationException ex) {
-            throw translateUnique(ex, AuthStatusCode.AUTH_CONFLICT);
-        }
-    }
-
-    @Override
-    public void changeNickname(long id, String nickname) {
-        try {
-            userRepository.getReferenceById(id).changeNickname(nickname);
-            userRepository.flush();
         } catch (DataIntegrityViolationException ex) {
             throw translateUnique(ex, AuthStatusCode.AUTH_CONFLICT);
         }

@@ -9,7 +9,7 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import com.ducami.common.rabbitmq.publisher.RabbitEventListener;
 import com.ducami.common.rabbitmq.publisher.RabbitEventPublisher;
 import com.ducami.contracts.event.EventSchema;
-import com.ducami.contracts.user.v1.UserUpdate;
+import com.ducami.contracts.user.v2.UserUpdate;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.amqp.support.converter.JacksonJsonMessageConverter;
@@ -61,12 +61,12 @@ public class RabbitEventPublisherAutoConfigurationTest {
                 .run(context -> {
                     assertThat(context).hasSingleBean(RabbitEventListener.class);
                     var transactions = context.getBean(TransactionTemplate.class);
-                    var userUpdate = new UserUpdate(42, "두깨비");
+                    var userUpdate = new UserUpdate(42);
                     var anotherEvent = new TestEvent("test.updated", 2);
 
-                    context.publishEvent(new UserUpdate(1, "트랜잭션 없음"));
+                    context.publishEvent(new UserUpdate(1));
                     transactions.executeWithoutResult(status -> {
-                        context.publishEvent(new UserUpdate(2, "롤백"));
+                        context.publishEvent(new UserUpdate(2));
                         status.setRollbackOnly();
                     });
                     transactions.executeWithoutResult(status -> {

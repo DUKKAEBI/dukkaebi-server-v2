@@ -1,8 +1,8 @@
-package com.ducami.contracts.user.v1;
+package com.ducami.contracts.user.v2;
 
 import com.ducami.contracts.event.EventSchema;
 
-public record UserUpdate(long userId, String nickname) implements EventSchema {
+public record UserUpdate(long userId) implements EventSchema {
 
     public static final String EVENT_TYPE = "user.updated";
 
@@ -13,6 +13,6 @@ public record UserUpdate(long userId, String nickname) implements EventSchema {
 
     @Override
     public int version() {
-        return 1;
+        return 2;
     }
 }

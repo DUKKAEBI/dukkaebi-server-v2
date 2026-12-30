@@ -1,7 +1,6 @@
 package com.ducami.auth.adapter.in.rest;
 
 import com.ducami.auth.adapter.in.rest.dto.request.ChangeEmailRequest;
-import com.ducami.auth.adapter.in.rest.dto.request.ChangeNicknameRequest;
 import com.ducami.auth.adapter.in.rest.dto.request.ChangePasswordRequest;
 import com.ducami.auth.adapter.in.rest.dto.request.WithdrawRequest;
 import com.ducami.auth.adapter.in.rest.dto.response.UserResponse;
@@ -27,14 +26,6 @@ public class UserController {
     @GetMapping
     public ApiResponse<UserResponse> getUser(@AuthenticationPrincipal JwtPrincipal principal) {
         return ApiResponse.success(UserResponse.from(userUseCase.getUser(principal.userId())));
-    }
-
-    @PatchMapping("/nickname")
-    public ApiResponse<Void> nickname(
-            @AuthenticationPrincipal JwtPrincipal principal,
-            @Valid @RequestBody ChangeNicknameRequest request) {
-        userUseCase.changeNickname(principal.userId(), request.nickname());
-        return ApiResponse.success();
     }
 
     @PatchMapping("/email")

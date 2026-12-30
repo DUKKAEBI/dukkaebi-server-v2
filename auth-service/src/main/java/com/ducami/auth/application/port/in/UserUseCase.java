@@ -6,8 +6,6 @@ import java.util.UUID;
 public interface UserUseCase {
     UserResult getUser(long userId);
 
-    void changeNickname(long userId, String nickname);
-
     void changeEmail(long userId, String email, String proof);
 
     void changePassword(long userId, UUID session, String currentPassword, String newPassword);

@@ -25,9 +25,6 @@ public class UserEntity extends BaseEntity {
     @Column(name = "login_id", length = 20, nullable = false, unique = true, updatable = false)
     private String loginId;
 
-    @Column(length = 48, nullable = false, unique = true)
-    private String nickname;
-
     @Column(length = 254, nullable = false, unique = true)
     private String email;
 
@@ -45,18 +42,13 @@ public class UserEntity extends BaseEntity {
 
     public UserEntity(User user) {
         loginId = user.loginId();
-        nickname = user.nickname();
         email = user.email();
         passwordHash = user.password();
         consentAt = user.createdAt();
     }
 
     public User toDomain() {
-        return new User(id, loginId, nickname, email, passwordHash, getCreatedAt(), getUpdatedAt());
-    }
-
-    public void changeNickname(String nickname) {
-        this.nickname = nickname;
+        return new User(id, loginId, email, passwordHash, getCreatedAt(), getUpdatedAt());
     }
 
     public void changeEmail(String email) {

@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -40,6 +41,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -115,7 +117,7 @@ class AuthFlowTest {
     @MockitoBean AuthMailPort mail;
     @MockitoBean Clock clock;
     Instant now;
-    String login, email, nickname;
+    String login, email;
     final String password = "first-password";
     final AtomicReference<String> code = new AtomicReference<>(), reset = new AtomicReference<>();
 
@@ -125,7 +127,6 @@ class AuthFlowTest {
         when(clock.instant()).thenReturn(now);
         var suffix = UUID.randomUUID().toString().substring(0, 8);
         login = "id" + suffix;
-        nickname = "닉" + suffix;
         email = login + "@example.test";
         doAnswer(
                         call -> {
@@ -153,7 +154,7 @@ class AuthFlowTest {
     }
 
     void register() {
-        signUp.signUp(new SignUpCommand(login, password, nickname, email, proof(), true, true));
+        signUp.signUp(new SignUpCommand(login, password, email, proof(), true, true));
     }
 
     @Test
@@ -190,7 +191,7 @@ class AuthFlowTest {
                                             .isEqualTo(Status.Code.INVALID_ARGUMENT));
             var response = authenticated.getUser(ownUser);
             assertThat(response.getUserId()).isEqualTo(userId);
-            assertThat(response.getNickname()).isEqualTo(nickname);
+            assertThat(response.getLoginId()).isEqualTo(login);
             assertThatThrownBy(() -> authenticated.getUser(otherUser))
                     .isInstanceOfSatisfying(
                             StatusRuntimeException.class,
@@ -236,7 +237,7 @@ class AuthFlowTest {
 
     @Test
     void http_signupThroughLogout_enforcesSession() throws Exception {
-        var signup = new SignUpCommand(login, password, nickname, email, proof(), true, true);
+        var signup = new SignUpCommand(login, password, email, proof(), true, true);
         mvc.perform(postAuthJson("sign-up", signup))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true));
@@ -250,7 +251,11 @@ class AuthFlowTest {
         String bearer = "Bearer " + tokens.accessToken();
         mvc.perform(get("/api/v1/users/me").header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.loginId").value(login));
+                .andExpect(jsonPath("$.data.loginId").value(login))
+                .andExpect(jsonPath("$.data.email").value(email))
+                .andExpect(jsonPath("$.data.nickname").doesNotHaveJsonPath());
+        mvc.perform(patch("/api/v1/users/me/nickname").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isNotFound());
         mvc.perform(get("/internal/session").header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isNotFound());
 
@@ -275,6 +280,21 @@ class AuthFlowTest {
         mvc.perform(postAuthJson("refresh", Map.of("token", nextTokens.refreshToken())))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code").value("SESSION_INVALID"));
+    }
+
+    @Test
+    void http_availability_checksOnlyLoginIdAndEmail() throws Exception {
+        register();
+        for (var request :
+                List.of(
+                        Map.of("field", "LOGIN_ID", "value", login),
+                        Map.of("field", "EMAIL", "value", email.toUpperCase(Locale.ROOT)))) {
+            mvc.perform(postAuthJson("availability", request))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.available").value(false));
+        }
+        mvc.perform(postAuthJson("availability", Map.of("field", "NICKNAME", "value", login)))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -405,7 +425,7 @@ class AuthFlowTest {
         when(clock.instant()).thenReturn(now.plusSeconds(600));
         assertThatThrownBy(() -> emails.verifyCode(email, code.get()))
                 .isInstanceOf(DomainException.class);
-        var command = new SignUpCommand(login, password, nickname, email, proof(), true, true);
+        var command = new SignUpCommand(login, password, email, proof(), true, true);
         signUp.signUp(command);
         assertThatThrownBy(() -> signUp.signUp(command)).isInstanceOf(DomainException.class);
         assertThatThrownBy(() -> emails.sendCode(email)).isInstanceOf(DomainException.class);
@@ -514,15 +534,12 @@ class AuthFlowTest {
         register();
         email = "other-" + email;
         var anotherProof = proof();
-        var duplicate =
-                new SignUpCommand(login, password, nickname, email, anotherProof, true, true);
+        var duplicate = new SignUpCommand(login, password, email, anotherProof, true, true);
         assertThatThrownBy(() -> signUp.signUp(duplicate))
                 .isInstanceOfSatisfying(
                         DomainException.class,
                         ex -> assertThat(ex.getStatusCode().getStatus()).isEqualTo(409));
-        signUp.signUp(
-                new SignUpCommand(
-                        "n" + login, password, "n" + nickname, email, anotherProof, true, true));
+        signUp.signUp(new SignUpCommand("n" + login, password, email, anotherProof, true, true));
     }
 
     @Test
@@ -578,14 +595,13 @@ class AuthFlowTest {
         var sid = UUID.fromString(jwt.getClaimAsString("sid"));
         var other = loginWith(password);
         when(clock.instant()).thenReturn(now.plusSeconds(5));
-        userUseCase.changeNickname(id, "새" + nickname);
-        var user = userUseCase.getUser(id);
-        assertThat(user.updatedAt()).isEqualTo(now.plusSeconds(5));
-        assertThat(user.createdAt()).isEqualTo(now);
         String newEmail = "new-" + email;
         emails.sendCode(newEmail);
         userUseCase.changeEmail(id, newEmail, emails.verifyCode(newEmail, code.get()));
-        assertThat(userUseCase.getUser(id).email()).isEqualTo(newEmail);
+        var user = userUseCase.getUser(id);
+        assertThat(user.updatedAt()).isEqualTo(now.plusSeconds(5));
+        assertThat(user.createdAt()).isEqualTo(now);
+        assertThat(user.email()).isEqualTo(newEmail);
         userUseCase.changePassword(id, sid, password, "new-password");
         assertThatThrownBy(() -> decoder.decode(other.accessToken()))
                 .isInstanceOf(JwtValidationException.class);

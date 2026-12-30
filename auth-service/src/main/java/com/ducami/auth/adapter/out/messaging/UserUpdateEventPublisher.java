@@ -2,7 +2,7 @@ package com.ducami.auth.adapter.out.messaging;
 
 import com.ducami.auth.application.port.out.PublishUserUpdatePort;
 import com.ducami.auth.domain.event.UserUpdatedEvent;
-import com.ducami.contracts.user.v1.UserUpdate;
+import com.ducami.contracts.user.v2.UserUpdate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
@@ -15,6 +15,6 @@ public class UserUpdateEventPublisher implements PublishUserUpdatePort {
 
     @Override
     public void publish(UserUpdatedEvent event) {
-        events.publishEvent(new UserUpdate(event.userId(), event.nickname()));
+        events.publishEvent(new UserUpdate(event.userId()));
     }
 }

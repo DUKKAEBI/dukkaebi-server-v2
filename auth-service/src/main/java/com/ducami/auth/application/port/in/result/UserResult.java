@@ -8,7 +8,6 @@ import java.util.Set;
 public record UserResult(
     long id,
     String loginId,
-    String nickname,
     String email,
     Set<UserRoleType> roles,
     Instant createdAt,
@@ -18,7 +17,6 @@ public record UserResult(
         return new UserResult(
                 user.id(),
                 user.loginId(),
-                user.nickname(),
                 user.email(),
                 Set.copyOf(roles),
                 user.createdAt(),

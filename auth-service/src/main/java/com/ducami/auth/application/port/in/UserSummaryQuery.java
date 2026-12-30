@@ -8,6 +8,6 @@ public interface UserSummaryQuery {
 
     public record UserSummary(
         long id,
-        String nickname
+        String loginId
     ) {}
 }

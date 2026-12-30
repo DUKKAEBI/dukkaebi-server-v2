@@ -14,6 +14,7 @@ import com.ducami.auth.application.port.out.RefreshTokenPort;
 import com.ducami.auth.application.port.out.SaveUserPort;
 import com.ducami.auth.application.port.out.UserRolePort;
 import com.ducami.auth.domain.event.UserUpdatedEvent;
+import com.ducami.auth.domain.model.LoginField;
 import com.ducami.auth.domain.model.User;
 import java.util.Optional;
 import java.util.UUID;
@@ -37,10 +38,9 @@ public class UserService implements UserUseCase, AvailabilityQuery, UserSummaryQ
 
     @Override
     @Transactional(readOnly = true)
-    public boolean available(Field field, String value) {
+    public boolean available(LoginField field, String value) {
         return switch (field) {
             case LOGIN_ID -> loadUserPort.findByLoginId(value).isEmpty();
-            case NICKNAME -> !loadUserPort.existsByNickname(value);
             case EMAIL -> loadUserPort.findByEmail(User.normalizeEmail(value)).isEmpty();
         };
     }
@@ -61,21 +61,11 @@ public class UserService implements UserUseCase, AvailabilityQuery, UserSummaryQ
     public Optional<UserSummary> findUserSummary(long userId) {
         return loadUserPort
                 .findById(userId)
-                .map(user -> new UserSummary(user.id(), user.nickname()));
+                .map(user -> new UserSummary(user.id(), user.loginId()));
     }
 
     private User lock(long userId) {
         return loadUserPort.findByIdForUpdate(userId).orElseThrow(SESSION_INVALID::failure);
-    }
-
-    @Override
-    public void changeNickname(long userId, String nickname) {
-        var user = lock(userId);
-        if (user.nickname().equals(nickname)) {
-            return;
-        }
-        saveUserPort.changeNickname(user.id(), nickname);
-        publishUserUpdatePort.publish(new UserUpdatedEvent(user.id(), nickname));
     }
 
     @Override
@@ -84,6 +74,7 @@ public class UserService implements UserUseCase, AvailabilityQuery, UserSummaryQ
         String email = User.normalizeEmail(address);
         emailVerificationService.consumeProof(email, proof);
         saveUserPort.changeEmail(user.id(), email);
+        publishUserUpdatePort.publish(new UserUpdatedEvent(user.id()));
     }
 
     private void checkPassword(User user, String current) {

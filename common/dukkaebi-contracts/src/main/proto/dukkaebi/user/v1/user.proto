@@ -17,6 +17,9 @@ message GetUserRequest {
 }
 
 message GetUserResponse {
+  reserved 2;
+  reserved "nickname";
+
   int64 user_id = 1;
-  string nickname = 2;
+  string login_id = 3;
 }

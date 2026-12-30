@@ -25,14 +25,14 @@ dependencies {
 
 ### 유저 조회 gRPC 계약
 
-[`user.proto`](dukkaebi-contracts/src/main/proto/dukkaebi/user/v1/user.proto)는 유저 ID로 ID와 닉네임을 조회하는 `dukkaebi.user.v1.UserService/GetUser`를 정의합니다. 루트의 `./gradlew :common:dukkaebi-contracts:build`로 메시지와 스텁을 생성합니다. 제공 서비스는 `UserServiceGrpc.UserServiceImplBase`를 구현하고 호출 서비스는 `UserServiceGrpc`의 스텁을 사용합니다.
+[`user.proto`](dukkaebi-contracts/src/main/proto/dukkaebi/user/v1/user.proto)의 `dukkaebi.user.v1.UserService/GetUser`는 회원 번호로 `user_id`와 `login_id`를 조회합니다. 기존 응답 필드 번호 2는 재사용하지 않고 `login_id`에 3을 배정했습니다. 루트의 `./gradlew :common:dukkaebi-contracts:build`로 메시지와 스텁을 생성합니다. 제공 서비스는 `UserServiceGrpc.UserServiceImplBase`를 구현하고 호출 서비스는 `UserServiceGrpc`의 스텁을 사용합니다.
 
 의존성은 `implementation(project(":common:dukkaebi-contracts"))`로 선언합니다.
 
 ### RabbitMQ 이벤트 메시지 계약
 
 [`EventEnvelope<T>`](dukkaebi-contracts/src/main/java/com/ducami/contracts/event/EventEnvelope.java)는 이벤트 본문을 `data`에 담고, `eventId`(이벤트 ID), `eventType`(이벤트 이름), `version`(계약 버전), `occurredAt`(발생 시각)을 함께 전달하는 Java record입니다.
-각 메시지 타입은 `EventSchema`를 구현하고 이벤트 이름과 버전을 정의합니다. Auth는 이벤트 이름이 `user.updated`인 버전 1 계약에 [`UserUpdate`](dukkaebi-contracts/src/main/java/com/ducami/contracts/user/v1/UserUpdate.java)를 사용합니다.
+각 메시지 타입은 `EventSchema`를 구현하고 이벤트 이름과 버전을 정의합니다. Auth는 이메일 변경 시 [`UserUpdate`](dukkaebi-contracts/src/main/java/com/ducami/contracts/user/v2/UserUpdate.java)를 발행합니다. `user.updated` 버전 2의 `data`에는 숫자 `userId`만 들어갑니다.
 
 ## 서비스에서 사용하기
 

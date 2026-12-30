@@ -37,7 +37,7 @@ public class UserLookupGrpcService extends UserServiceGrpc.UserServiceImplBase {
         var response =
                 GetUserResponse.newBuilder()
                         .setUserId(user.id())
-                        .setNickname(user.nickname())
+                        .setLoginId(user.loginId())
                         .build();
         responseObserver.onNext(response);
         responseObserver.onCompleted();

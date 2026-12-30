@@ -8,7 +8,6 @@ import java.util.List;
 public record UserResponse(
     long id,
     String loginId,
-    String nickname,
     String email,
     List<UserRoleType> roles,
     UserRoleType role,
@@ -20,7 +19,6 @@ public record UserResponse(
         return new UserResponse(
                 user.id(),
                 user.loginId(),
-                user.nickname(),
                 user.email(),
                 roles,
                 UserRoleType.primary(user.roles()),
