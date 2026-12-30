@@ -53,7 +53,7 @@ Auth는 `:common:dukkaebi-contracts` 모듈에서 생성된 메시지와 스텁�
 | POST /auth/email-codes | email | 10분 유효한 코드를 메일로 전송. 재전송하면 이전 코드와 증명이 만료됨 |
 | POST /auth/email-codes/verify | email, code | data.verificationToken. 해당 이메일에 한 번 사용할 수 있고 원래 코드 만료 시각까지 유효 |
 | POST /auth/sign-up | loginId, password, email, verificationToken, privacyConsent, ageConfirmed | 두 동의 값 모두 true. 가입 성공 201. 로그인은 별도 요청 |
-| POST /auth/sign-in | loginId, password | data.accessToken, data.refreshToken |
+| POST /auth/sign-in | loginId 또는 email 중 하나와 password | data.accessToken, data.refreshToken |
 | POST /auth/refresh | token | token은 refresh token. 성공 시 두 토큰 모두 교체 |
 | POST /auth/logout | 없음. Bearer 인증 | 현재 기기 세션 폐기 |
 | POST /auth/login-id-recovery | email | 해당 계정이 있으면 이메일로 아이디 전송 |
@@ -65,6 +65,32 @@ Auth는 `:common:dukkaebi-contracts` 모듈에서 생성된 메시지와 스텁�
 | DELETE /users/me | password | 비밀번호 재확인 후 개인정보와 모든 세션 삭제 |
 
 `/users/me` 아래 요청은 모두 access token이 필요합니다. 가입 시 아이디 4~20자, 비밀번호 8자 이상을 검사합니다. 아이디는 대소문자를 구분하고 이메일은 소문자로 정규화합니다. 가입 시 `user_roles`에 MEMBER를 배정합니다. 운영자가 같은 회원에게 ADMIN을 추가하면 두 역할이 함께 유지됩니다. `(user_id, role)` 조합은 유일합니다. 탈퇴 후 같은 아이디나 이메일로 가입하면 새 회원 ID를 발급합니다.
+
+### 로그인 요청
+
+프론트는 `POST /api/v1/auth/sign-in`에 선택한 로그인 방식의 필드 하나와 비밀번호를 보냅니다. 사용하지 않는 필드는 생략합니다.
+
+아이디 로그인
+
+```json
+{"loginId": "student01", "password": "example-password"}
+```
+
+이메일 로그인
+
+```json
+{"email": "student01@example.com", "password": "example-password"}
+```
+
+아이디에 `@`가 들어갈 수 있어 입력값만으로 로그인 방식을 구분하기 어렵습니다. 한 입력칸을 쓰는 화면에서는 사용자가 선택한 방식에 따라 요청을 만듭니다.
+
+```ts
+const body = method === "email"
+  ? { email: value.trim(), password }
+  : { loginId: value, password }
+```
+
+서버는 요청 필드로 조회 대상을 정합니다. 두 필드를 함께 보내거나 둘 다 비어 있으면 `400 INVALID_INPUT`입니다. 사용하지 않는 필드를 빈 문자열로 보내도 거절합니다. 존재하지 않는 계정과 비밀번호 불일치는 모두 `401 CREDENTIALS_INVALID`로 응답합니다. 이메일을 변경한 뒤에는 새 주소로 로그인합니다.
 
 기존 DB는 Auth 시작 시 Flyway V6에서 `users.nickname` 열과 그 값을 삭제합니다. 기존 값을 보관하려면 업그레이드 전에 백업합니다. 회원 ID, 로그인 아이디, 이메일, 비밀번호 해시, 역할은 유지됩니다.
 

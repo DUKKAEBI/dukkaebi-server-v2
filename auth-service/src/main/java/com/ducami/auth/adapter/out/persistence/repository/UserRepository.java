@@ -14,6 +14,10 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
     @Query("select u from UserEntity u where u.loginId=:loginId")
     Optional<UserEntity> findByLoginIdForUpdate(String loginId);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from UserEntity u where u.email=:email")
+    Optional<UserEntity> findByEmailForUpdate(String email);
+
     Optional<UserEntity> findByLoginId(String loginId);
 
     Optional<UserEntity> findByEmail(String email);

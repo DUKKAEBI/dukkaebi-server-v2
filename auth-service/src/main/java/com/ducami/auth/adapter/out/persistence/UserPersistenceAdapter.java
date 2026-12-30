@@ -25,6 +25,11 @@ public class UserPersistenceAdapter implements LoadUserPort, SaveUserPort, Passw
     }
 
     @Override
+    public Optional<User> findByEmailForUpdate(String email) {
+        return userRepository.findByEmailForUpdate(email).map(UserEntity::toDomain);
+    }
+
+    @Override
     public Optional<User> findByLoginId(String loginId) {
         return userRepository.findByLoginId(loginId).map(UserEntity::toDomain);
     }

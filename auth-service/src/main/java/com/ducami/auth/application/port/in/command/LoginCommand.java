@@ -1,6 +1,9 @@
 package com.ducami.auth.application.port.in.command;
 
+import com.ducami.auth.domain.model.LoginField;
+
 public record LoginCommand(
-    String loginId,
+    LoginField field,
+    String value,
     String password
 ) {}

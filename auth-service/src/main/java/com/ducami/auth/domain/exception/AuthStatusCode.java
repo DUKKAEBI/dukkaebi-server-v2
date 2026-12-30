@@ -7,7 +7,7 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 public enum AuthStatusCode implements StatusCode {
-    CREDENTIALS_INVALID(401, "아이디 또는 비밀번호가 올바르지 않습니다."),
+    CREDENTIALS_INVALID(401, "아이디, 이메일 또는 비밀번호가 올바르지 않습니다."),
     SESSION_INVALID(401, "로그인이 만료되었습니다. 다시 로그인해 주세요."),
     AUTH_CONFLICT(409, "이미 사용 중인 아이디 또는 이메일입니다."),
     EMAIL_IN_USE(409, "이미 사용 중인 이메일입니다."),

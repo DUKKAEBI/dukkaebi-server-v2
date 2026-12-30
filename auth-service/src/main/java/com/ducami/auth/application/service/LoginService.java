@@ -6,6 +6,7 @@ import com.ducami.auth.application.port.in.LoginUseCase;
 import com.ducami.auth.application.port.in.command.LoginCommand;
 import com.ducami.auth.application.port.in.result.TokenResult;
 import com.ducami.auth.application.port.out.LoadUserPort;
+import com.ducami.auth.domain.model.User;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -21,10 +22,13 @@ public class LoginService implements LoginUseCase {
     @Override
     @Transactional
     public TokenResult login(LoginCommand command) {
-        var user =
-                loadUserPort
-                        .findByLoginIdForUpdate(command.loginId())
-                        .orElseThrow(CREDENTIALS_INVALID::failure);
+        var account =
+                switch (command.field()) {
+                    case LOGIN_ID -> loadUserPort.findByLoginIdForUpdate(command.value());
+                    case EMAIL ->
+                            loadUserPort.findByEmailForUpdate(User.normalizeEmail(command.value()));
+                };
+        var user = account.orElseThrow(CREDENTIALS_INVALID::failure);
         if (!passwordEncoder.matches(command.password(), user.password())) {
             throw CREDENTIALS_INVALID.failure();
         }

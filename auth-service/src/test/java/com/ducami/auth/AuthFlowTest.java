@@ -23,6 +23,8 @@ import com.ducami.auth.application.port.in.command.LoginCommand;
 import com.ducami.auth.application.port.in.command.SignUpCommand;
 import com.ducami.auth.application.port.in.result.TokenResult;
 import com.ducami.auth.application.port.out.AuthMailPort;
+import com.ducami.auth.domain.exception.AuthStatusCode;
+import com.ducami.auth.domain.model.LoginField;
 import com.ducami.auth.domain.model.UserRoleType;
 import com.ducami.common.core.exception.DomainException;
 import com.ducami.common.security.jwt.JwtSession;
@@ -150,7 +152,7 @@ class AuthFlowTest {
     }
 
     TokenResult loginWith(String value) {
-        return loginUseCase.login(new LoginCommand(login, value));
+        return loginUseCase.login(new LoginCommand(LoginField.LOGIN_ID, login, value));
     }
 
     void register() {
@@ -243,7 +245,7 @@ class AuthFlowTest {
                 .andExpect(jsonPath("$.success").value(true));
 
         var signedIn =
-                mvc.perform(postAuthJson("sign-in", new LoginCommand(login, password)))
+                mvc.perform(postAuthJson("sign-in", Map.of("loginId", login, "password", password)))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.success").value(true))
                         .andReturn();
@@ -280,6 +282,72 @@ class AuthFlowTest {
         mvc.perform(postAuthJson("refresh", Map.of("token", nextTokens.refreshToken())))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code").value("SESSION_INVALID"));
+    }
+
+    @Test
+    void http_emailLogin_usesVerifiedAddressAndIssuesTokensForSameUser() throws Exception {
+        register();
+        var byId = decoder.decode(loginWith(password).accessToken());
+        var tokens = signIn("email", email.toUpperCase(Locale.ROOT));
+        var byEmail = decoder.decode(tokens.accessToken());
+        assertThat(byEmail.getSubject()).isEqualTo(byId.getSubject());
+        assertThat(byEmail.getClaimAsString("sid")).isNotEqualTo(byId.getClaimAsString("sid"));
+        var refreshed = tokenUseCase.refresh(tokens.refreshToken());
+        assertThat(decoder.decode(refreshed.accessToken()).getSubject())
+                .isEqualTo(byId.getSubject());
+    }
+
+    @Test
+    void http_login_selectsTheRequestedAccountWhenAnIdMatchesAnotherUsersEmail() throws Exception {
+        var shared = login + "@x.test";
+        emails.sendCode(shared);
+        var verified = emails.verifyCode(shared, code.get());
+        signUp.signUp(new SignUpCommand(login, password, shared, verified, true, true));
+        signUp.signUp(new SignUpCommand(shared, password, email, proof(), true, true));
+
+        var first = decoder.decode(loginWith(password).accessToken()).getSubject();
+        var byEmail = decoder.decode(signIn("email", shared).accessToken());
+        var byId = decoder.decode(signIn("loginId", shared).accessToken());
+        assertThat(byEmail.getSubject()).isEqualTo(first);
+        assertThat(byId.getSubject()).isNotEqualTo(first);
+    }
+
+    @Test
+    void http_login_requiresExactlyOneIdentifierAndPassword() throws Exception {
+        for (var request :
+                List.of(
+                        Map.of("password", password),
+                        Map.of("loginId", login, "email", email, "password", password),
+                        Map.of("loginId", "", "email", email, "password", password),
+                        Map.of("loginId", login, "email", "", "password", password),
+                        Map.of("nickname", login, "password", password),
+                        Map.of("loginId", " ", "password", password),
+                        Map.of("email", "", "password", password),
+                        Map.of("email", "not-an-email", "password", password),
+                        Map.of("email", email, "password", " "))) {
+            mvc.perform(postAuthJson("sign-in", request))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
+        }
+    }
+
+    @Test
+    void http_login_usesSameFailureForUnknownAccountsAndWrongPasswords() throws Exception {
+        register();
+        for (var request :
+                List.of(
+                        Map.of("loginId", login, "password", "wrong"),
+                        Map.of("email", email, "password", "wrong"),
+                        Map.of("loginId", "other-" + login, "password", password),
+                        Map.of("email", "other-" + email, "password", password),
+                        Map.of("loginId", email, "password", password))) {
+            mvc.perform(postAuthJson("sign-in", request))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.error.code").value("CREDENTIALS_INVALID"))
+                    .andExpect(
+                            jsonPath("$.error.message")
+                                    .value(AuthStatusCode.CREDENTIALS_INVALID.getMessage()));
+        }
     }
 
     @Test
@@ -403,6 +471,15 @@ class AuthFlowTest {
                 .isInstanceOf(DomainException.class);
         assertThat(decoder.decode(next.accessToken()).getSubject()).isEqualTo(jwt.getSubject());
         assertThat(tokenUseCase.refresh(next.refreshToken()).accessToken()).isNotBlank();
+    }
+
+    private TokenResult signIn(String field, String value) throws Exception {
+        var request = Map.of(field, value, "password", password);
+        var response =
+                mvc.perform(postAuthJson("sign-in", request))
+                        .andExpect(status().isOk())
+                        .andReturn();
+        return readTokens(response);
     }
 
     private MockHttpServletRequestBuilder postAuthJson(String endpoint, Object body) {
@@ -602,6 +679,15 @@ class AuthFlowTest {
         assertThat(user.updatedAt()).isEqualTo(now.plusSeconds(5));
         assertThat(user.createdAt()).isEqualTo(now);
         assertThat(user.email()).isEqualTo(newEmail);
+        assertThatThrownBy(() ->
+                        loginUseCase.login(new LoginCommand(LoginField.EMAIL, email, password)))
+                .isInstanceOfSatisfying(
+                        DomainException.class,
+                        ex ->
+                                assertThat(ex.getStatusCode())
+                                        .isEqualTo(AuthStatusCode.CREDENTIALS_INVALID));
+        var newLogin = loginUseCase.login(new LoginCommand(LoginField.EMAIL, newEmail, password));
+        assertThat(decoder.decode(newLogin.accessToken()).getSubject()).isEqualTo(jwt.getSubject());
         userUseCase.changePassword(id, sid, password, "new-password");
         assertThatThrownBy(() -> decoder.decode(other.accessToken()))
                 .isInstanceOf(JwtValidationException.class);

@@ -6,6 +6,8 @@ import java.util.Optional;
 public interface LoadUserPort {
     Optional<User> findByLoginIdForUpdate(String loginId);
 
+    Optional<User> findByEmailForUpdate(String email);
+
     Optional<User> findByLoginId(String loginId);
 
     Optional<User> findByEmail(String email);
